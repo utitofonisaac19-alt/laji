@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>垃圾分类：猪猪大作战 - 科技周特别版</title>
+    <style>
+        :root {
+            --p1-color: #ff5252; 
+            --p2-color: #448aff; 
+        }
+
+        body {
+            margin: 0; padding: 0;
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: #F4F7F6 url('背景图.jpg') no-repeat center/cover;
+            display: flex; flex-direction: column;
+            height: 100vh; overflow: hidden; user-select: none;
+            touch-action: none; /* 禁用浏览器默认手势，防止触屏拖动时页面滚动 */
+        }
+
+        button, .trash-item, .bin-body-img {
+            cursor: pointer !important;
+        }
+
+        /* --- 规则弹窗 --- */
+        #start-screen {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.75); z-index: 9999;
+            display: flex; justify-content: center; align-items: center;
+            transition: opacity 0.3s ease;
+        }
+
+        .rule-card {
+            background: #ffffff; width: 520px; padding: 40px; border-radius: 35px;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.3); text-align: center;
+            border: 8px solid #ffca28; position: relative;
+            animation: popUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popUp {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .rule-title { font-size: 45px; font-weight: 900; color: #ff5252; margin: 0 0 5px 0; text-shadow: 0 4px 0px #fff, 0 4px 8px rgba(0,0,0,0.1); letter-spacing: 2px; }
+        .rule-subtitle { font-size: 20px; color: #ffa000; font-weight: 900; margin-bottom: 25px; }
+        
+        .rule-list { text-align: left; background: #fff9e6; padding: 25px 30px; border-radius: 24px; margin-bottom: 35px; box-shadow: inset 0 4px 10px rgba(0,0,0,0.05); }
+        .rule-item { font-size: 20px; color: #444; line-height: 1.8; margin-bottom: 14px; font-weight: bold;}
+        .rule-item span { color: #ff5252; font-weight: 900; }
+        .rule-item em { color: #448aff; font-style: normal; font-weight: 900; }
+
+        .start-btn {
+            padding: 16px 60px; font-size: 28px; border-radius: 60px; border: none;
+            background: linear-gradient(135deg, #ffca28, #ff9100); color: white;
+            font-weight: 900; text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            box-shadow: 0 12px 30px rgba(255,145,0,0.5), inset 0 -5px 0px rgba(0,0,0,0.15);
+            transition: transform 0.2s;
+            animation: buttonBreathe 1.5s infinite ease-in-out;
+        }
+        @keyframes buttonBreathe {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.04); box-shadow: 0 15px 35px rgba(255,145,0,0.65), inset 0 -5px 0px rgba(0,0,0,0.15); }
+        }
+
+        /* --- 顶层对战面板 --- */
+        .header {
+            margin: 15px 40px 10px 40px; position: relative; z-index: 100;
+            display: flex; flex-direction: column; align-items: center; gap: 5px;
+        }
+
+        .game-main-title {
+            font-size: 30px;
+            font-weight: 900;
+            color: #333333;
+            letter-spacing: 3px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 5px;
+            background: linear-gradient(135deg, #ff5252, #448aff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 2px 2px rgba(255,255,255,1));
+        }
+
+        .score-board { display: flex; justify-content: space-between; align-items: center; width: 55%; padding: 0 10px; box-sizing: border-box; }
+        .player-avatar { font-size: 26px; font-weight: 900; background: white; padding: 8px 25px; border-radius: 35px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); transition: all 0.3s; opacity: 0.6; }
+        .player-avatar.active-turn { transform: scale(1.1); opacity: 1; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        .player-avatar.p1 { border: 4px solid var(--p1-color); color: var(--p1-color); }
+        .player-avatar.p2 { border: 4px solid var(--p2-color); color: var(--p2-color); }
+        .vs-score { font-size: 32px; font-weight: 900; color: #333; letter-spacing: 2px; text-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        #score-text-p1 { color: var(--p1-color); }
+        #score-text-p2 { color: var(--p2-color); }
+        .tug-of-war-container { width: 55%; height: 45px; background: #eee; border-radius: 25px; overflow: hidden; border: 5px solid #fff; box-shadow: 0 10px 25px rgba(0,0,0,0.15); display: flex; }
+        .tug-bar { height: 100%; transition: width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        #tug-p1 { background: linear-gradient(90deg, #ff5252, #ff7b7b); width: 50%; }
+        #tug-p2 { background: linear-gradient(90deg, #6ba1ff, #448aff); width: 50%; }
+
+        /* --- 游戏主区域 --- */
+        .game-area { 
+            position: absolute; top: 185px; left: 0; right: 0; bottom: 380px; 
+            display: flex; flex-direction: column; justify-content: center; align-items: center; 
+        }
+
+        #turn-indicator {
+            font-size: 26px; font-weight: 900; margin-bottom: 25px;
+            padding: 10px 35px; border-radius: 40px; color: white; box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+            transition: background-color 0.3s; z-index: 50;
+        }
+
+        .trash-container-box {
+            position: relative; width: 140px; height: 185px;
+        }
+
+        /* 垃圾卡片 */
+        .trash-item {
+            width: 100%; height: 100%; background: white; border-radius: 16px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            gap: 5px; box-shadow: 0 12px 25px rgba(0,0,0,0.15);
+            border: 6px solid #ccc; box-sizing: border-box;
+            position: absolute; left: 0; top: 0; z-index: 10;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
+        }
+        .trash-img { width: 85px; height: 85px; object-fit: contain; pointer-events: none; }
+        .trash-text { font-size: 20px; font-weight: 900; color: #333; pointer-events: none;}
+
+        /* 反馈层 */
+        .feedback-overlay {
+            position: absolute; 
+            top: 50%; left: 50%; 
+            transform: translate(-50%, -50%) scale(0);
+            width: 280px; height: 280px; 
+            background: transparent !important; 
+            border: none !important;
+            box-shadow: none !important;
+            opacity: 0;
+            display: flex; align-items: center; justify-content: center;
+            z-index: 100; 
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.2s ease;
+            pointer-events: none; 
+        }
+        .feedback-overlay.show { 
+            transform: translate(-50%, -50%) scale(1); 
+            opacity: 1;
+        }
+        .feedback-overlay img { width: 100%; height: 100%; object-fit: contain; }
+
+        /* --- 🗑️ 垃圾桶固定坐标 --- */
+        .bins-container { position: absolute; left: 0; bottom: 0; width: 100%; height: 440px; }
+        .bin-wrapper { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; }
+        .bin-body-img, .bin-lid-img { position: absolute; display: block; transition: filter 0.3s, transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .bin-body-img { z-index: 5; } 
+        .bin-lid-img { z-index: 6; transform-origin: left bottom; pointer-events: none; }
+
+        #body-recyclable { left: 4%; bottom: 60px; width: 360px; }
+        #lid-recyclable  { left: 4.1%; bottom: 320px; width: 345px; }
+        #body-kitchen    { left: 30.4%; bottom: 17px; width: 343px; }
+        #lid-kitchen     { left: 27.6%; bottom: 297px; width: 420px; }
+        #body-other      { left: 53.2%; bottom: -37px; width: 318px; }
+        #lid-other       { left: 48.4%; bottom: 297px; width: 472px; }
+        #body-hazardous  { left: 75.2%; bottom: 22px; width: 352px; }
+        #lid-hazardous   { left: 72.9%; bottom: 323px; width: 411px; }
+
+        /* 【核心视觉优化】：让盖子产生极其生动的倾斜打开效果，这里以左下角为轴心逆时针旋转，并往上抬一点 */
+        .drag-over-lid { transform: rotate(-35deg) translate(-20px, -40px) !important; filter: drop-shadow(0 10px 15px rgba(0,0,0,0.2)); }
+        .drag-over-body { filter: brightness(1.15) drop-shadow(0 8px 25px rgba(0,0,0,0.3)) !important; }
+
+        /* --- 官方学术落款层 --- */
+        .game-footer-signature {
+            position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 2; 
+            display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+            pointer-events: none; opacity: 0.5; transition: opacity 0.3s ease;
+        }
+        body:hover .game-footer-signature, body:active .game-footer-signature { opacity: 0.9; }
+        .signature-main { font-size: 16px; font-weight: 900; color: #ffffff; letter-spacing: 1.5px; text-shadow: 0 2px 4px rgba(0,0,0,0.5), 0 0 10px rgba(255,255,255,0.2); }
+        .signature-sub { font-size: 13px; font-weight: bold; color: #e0f2f1; letter-spacing: 1px; text-shadow: 0 2px 4px rgba(0,0,0,0.5); display: flex; gap: 15px; }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen">
+        <div class="rule-card">
+            <div class="rule-title">🐷 猪猪大作战</div>
+            <div class="rule-subtitle">─ 快乐垃圾分类 ─</div>
+            <div class="rule-list">
+                <div class="rule-item">🔴 红方一下，蓝方一下，大家轮流玩！</div>
+                <div class="rule-item">🎯 抓住中间的卡片，送小垃圾回正确的家。</div>
+                <div class="rule-item">🎉 只要分对，顶部的彩色条就会<span>变长</span>！</div>
+                <div class="rule-item">💥 如果分错，你的彩色条就会<span>变短</span>，对手的会<span>变长</span>！</div>
+                <div class="rule-item">👑 谁先把对方的颜色<span>全部挤走</span>，谁就赢啦！</div>
+            </div>
+            <button class="start-btn" onclick="startGame()">🐷 小猪冲鸭！（开始游戏）</button>
+        </div>
+    </div>
+
+    <div class="header">
+        <div class="game-main-title">垃圾分类：猪猪大作战</div>
+
+        <div class="score-board">
+            <div class="player-avatar p1" id="avatar-p1">🔴 红方</div>
+            <div class="vs-score"><span id="score-text-p1">50</span> : <span id="score-text-p2">50</span></div>
+            <div class="player-avatar p2" id="avatar-p2">蓝方 🔵</div>
+        </div>
+        <div class="tug-of-war-container">
+            <div id="tug-p1" class="tug-bar"></div>
+            <div id="tug-p2" class="tug-bar"></div>
+        </div>
+    </div>
+
+    <div class="game-area">
+        <div id="turn-indicator">准备开始</div>
+        
+        <div class="trash-container-box">
+            <div class="feedback-overlay" id="feedback-layer">
+                <img src="" id="feedback-img">
+            </div>
+            
+            <div class="trash-item" id="current-trash" style="touch-action: none;">
+                <img src="" class="trash-img" id="trash-img" style="display: none;">
+                <div class="trash-text" id="trash-text">加载中...</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="bins-container">
+        <div class="bin-wrapper" data-type="recyclable">
+            <img src="盖子_可回收.png" class="bin-lid-img" id="lid-recyclable">
+            <img src="桶身_可回收.png" class="bin-body-img" id="body-recyclable">
+        </div>
+        <div class="bin-wrapper" data-type="kitchen">
+            <img src="盖子_厨余.png" class="bin-lid-img" id="lid-kitchen">
+            <img src="桶身_厨余.png" class="bin-body-img" id="body-kitchen">
+        </div>
+        <div class="bin-wrapper" data-type="other">
+            <img src="盖子_其他.png" class="bin-lid-img" id="lid-other">
+            <img src="桶身_其他.png" class="bin-body-img" id="body-other">
+        </div>
+        <div class="bin-wrapper" data-type="hazardous">
+            <img src="盖子_有害.png" class="bin-lid-img" id="lid-hazardous">
+            <img src="桶身_有害.png" class="bin-body-img" id="body-hazardous">
+        </div>
+    </div>
+
+    <div class="game-footer-signature">
+        <div class="signature-main">中国-东盟生态环境智慧监测科普基地</div>
+        <div class="signature-sub">
+            <span>广西壮族自治区生态环境监测中心</span>
+            <span>南宁师范大学</span>
+        </div>
+    </div>
+
+    <div id="victory-screen" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.85); z-index:999; justify-content:center; align-items:center; flex-direction:column;">
+        <h1 id="victory-text" style="font-size: 80px; color: white; text-shadow: 0 10px 20px rgba(0,0,0,0.5); transform: scale(0); transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);"></h1>
+        <button onclick="restartGame()" style="margin-top: 40px; padding: 20px 50px; font-size: 28px; border-radius: 50px; border: none; background: linear-gradient(135deg, #ffca28, #ffb300); color: #fff; font-weight: 900; box-shadow: 0 10px 25px rgba(255,193,7,0.6); transition: transform 0.2s;">再来一局！</button>
+    </div>
+
+    <script>
+        const audioCorrect = new Audio('正确.mp3');
+        const audioIncorrect = new Audio('错误.mp3');
+
+        const masterTrashDatabase = [
+            { name: "塑料瓶", type: "recyclable", img: "塑料瓶.jpg" },
+            { name: "易拉罐", type: "recyclable", img: "易拉罐.jpg" },
+            { name: "旧纸箱", type: "recyclable", img: "纸箱.jpg" },
+            { name: "烂苹果", type: "kitchen", img: "苹果核.jpg" },
+            { name: "鱼骨头", type: "kitchen", img: "骨头.jpg" },
+            { name: "脏纸巾", type: "other", img: "脏纸巾.jpg" },
+            { name: "烟蒂", type: "other", img: "烟蒂.jpg" },
+            { name: "碎碗片", type: "other", img: "碎瓷片.jpg" },
+            { name: "废电池", type: "hazardous", img: "废电池.jpg" },
+            { name: "过期药", type: "hazardous", img: "过期药.jpg" },
+            { name: "温度计", type: "hazardous", img: "温度计.jpg" }
+        ];
+
+        let currentTrashPool = [];
+        let currentTrashData = null;
+        let activePlayer = 1;
+        let p1Score = 50; 
+        let gameLocked = false;
+
+        const trashElement = document.getElementById('current-trash');
+        const trashImgEl = document.getElementById('trash-img');
+        const trashTextEl = document.getElementById('trash-text');
+        const bins = document.querySelectorAll('.bin-wrapper');
+        const feedbackLayer = document.getElementById('feedback-layer');
+        const feedbackImg = document.getElementById('feedback-img');
+        const turnIndicator = document.getElementById('turn-indicator');
+        const avatarP1 = document.getElementById('avatar-p1');
+        const avatarP2 = document.getElementById('avatar-p2');
+
+        function resetTrashPool() { currentTrashPool = [...masterTrashDatabase]; }
+
+        function startGame() {
+            document.getElementById('start-screen').style.opacity = 0;
+            setTimeout(() => {
+                document.getElementById('start-screen').style.display = 'none';
+                resetTrashPool();
+                spawnTrash();
+            }, 300);
+        }
+
+        function spawnTrash() {
+            if (currentTrashPool.length === 0) resetTrashPool();
+            const randomIndex = Math.floor(Math.random() * currentTrashPool.length);
+            currentTrashData = currentTrashPool.splice(randomIndex, 1)[0];
+            
+            trashTextEl.innerText = currentTrashData.name;
+            trashImgEl.src = currentTrashData.img;
+            trashImgEl.style.display = 'block';
+            
+            trashElement.style.transition = "transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), left 0.3s ease, top 0.3s ease, opacity 0.2s ease";
+            trashElement.style.left = "0px";
+            trashElement.style.top = "0px";
+            trashElement.style.backgroundColor = "white";
+            trashElement.style.boxShadow = "0 12px 25px rgba(0,0,0,0.15)";
+            trashElement.style.opacity = "1";
+            trashElement.style.transform = "scale(1)";
+            
+            // 【核心修复 1】：生成新卡片时，确保它能接收指针事件
+            trashElement.style.pointerEvents = "auto";
+            gameLocked = false;
+
+            if (activePlayer === 1) {
+                trashElement.style.borderColor = "var(--p1-color)";
+                turnIndicator.innerText = "👉 请 红方玩家 投递";
+                turnIndicator.style.backgroundColor = "var(--p1-color)";
+                avatarP1.classList.add('active-turn');
+                avatarP2.classList.remove('active-turn');
+            } else {
+                trashElement.style.borderColor = "var(--p2-color)";
+                turnIndicator.innerText = "👉 请 蓝方玩家 投递";
+                turnIndicator.style.backgroundColor = "var(--p2-color)";
+                avatarP2.classList.add('active-turn');
+                avatarP1.classList.remove('active-turn');
+            }
+        }
+
+        // --- 核心修复版：位置追踪与穿透判定算法 ---
+        let pointerIsDown = false;
+        let startX = 0, startY = 0;
+        let cardStartX = 0, cardStartY = 0;
+        let activeBin = null; 
+
+        // 当鼠标/手指按下时
+        trashElement.addEventListener('pointerdown', (e) => {
+            if (gameLocked) return;
+            pointerIsDown = true;
+            trashElement.setPointerCapture(e.pointerId); // 锁定指针，防止划出元素区域后丢失追踪
+            trashElement.style.transition = "none";
+            
+            startX = e.clientX;
+            startY = e.clientY;
+            cardStartX = parseInt(trashElement.style.left) || 0;
+            cardStartY = parseInt(trashElement.style.top) || 0;
+        });
+
+        // 当鼠标/手指移动时
+        trashElement.addEventListener('pointermove', (e) => {
+            if (!pointerIsDown || gameLocked) return;
+            
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+            
+            trashElement.style.left = (cardStartX + dx) + 'px';
+            trashElement.style.top = (cardStartY + dy) + 'px';
+
+            // 【核心修复 2】：动态穿透算法！
+            // 拖拽时暂时让卡片不响应指针，这样 elementFromPoint 就能“穿透”卡片，直接抓到下面的垃圾桶
+            trashElement.style.pointerEvents = "none";
+            const hoveredElement = document.elementFromPoint(e.clientX, e.clientY);
+            trashElement.style.pointerEvents = "auto"; // 恢复卡片事件
+
+            let currentTargetBin = null;
+
+            // 检查检测点下面是否划过了桶身或桶盖
+            if (hoveredElement && (hoveredElement.classList.contains('bin-body-img') || hoveredElement.classList.contains('bin-lid-img'))) {
+                currentTargetBin = hoveredElement.closest('.bin-wrapper');
+            }
+
+            // 如果离开了之前的垃圾桶，重置其桶盖和桶身（合上盖子）
+            if (activeBin && activeBin !== currentTargetBin) {
+                activeBin.querySelector('.bin-lid-img').classList.remove('drag-over-lid');
+                activeBin.querySelector('.bin-body-img').classList.remove('drag-over-body');
+                activeBin = null;
+            }
+
+            // 如果进入了新垃圾桶，立刻触发“斜打开”动画
+            if (currentTargetBin && activeBin !== currentTargetBin) {
+                activeBin = currentTargetBin;
+                activeBin.querySelector('.bin-lid-img').classList.add('drag-over-lid');
+                activeBin.querySelector('.bin-body-img').classList.add('drag-over-body');
+            }
+        });
+
+        // 当鼠标释放/手指抬起时
+        trashElement.addEventListener('pointerup', (e) => {
+            if (!pointerIsDown) return;
+            pointerIsDown = false;
+            trashElement.releasePointerCapture(e.pointerId);
+
+            if (gameLocked) return;
+            gameLocked = true; 
+
+            if (activeBin) {
+                // 成功投入：关盖子，判定结果
+                const targetLid = activeBin.querySelector('.bin-lid-img');
+                const targetBody = activeBin.querySelector('.bin-body-img');
+                targetLid.classList.remove('drag-over-lid');
+                targetBody.classList.remove('drag-over-body');
+
+                const chosenType = activeBin.getAttribute('data-type');
+                activeBin = null;
+                checkResult(currentTrashData.type === chosenType);
+            } else {
+                // 没投准：弹回原位
+                trashElement.style.transition = "transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), left 0.3s ease, top 0.3s ease";
+                trashElement.style.left = "0px";
+                trashElement.style.top = "0px";
+                gameLocked = false;
+            }
+        });
+
+        // 异常中断处理
+        trashElement.addEventListener('pointercancel', (e) => {
+            if (!pointerIsDown) return;
+            pointerIsDown = false;
+            trashElement.style.transition = "transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), left 0.3s ease, top 0.3s ease";
+            trashElement.style.left = "0px";
+            trashElement.style.top = "0px";
+            if (activeBin) {
+                activeBin.querySelector('.bin-lid-img').classList.remove('drag-over-lid');
+                activeBin.querySelector('.bin-body-img').classList.remove('drag-over-body');
+                activeBin = null;
+            }
+            gameLocked = false;
+        });
+
+        function checkResult(isCorrect) {
+            // 【核心修复 3】：结算时彻底关闭卡片交互，防止误触
+            trashElement.style.pointerEvents = "none";
+            trashElement.style.backgroundColor = "transparent";
+            trashElement.style.borderColor = "transparent";
+            trashElement.style.boxShadow = "none";
+            trashElement.style.opacity = "0";
+            
+            feedbackImg.src = isCorrect ? "正确.png" : "错误.png";
+            feedbackLayer.classList.add('show');
+
+            if (isCorrect) {
+                audioCorrect.currentTime = 0;
+                audioCorrect.play().catch(e => console.log(""));
+                p1Score += (activePlayer === 1) ? 10 : -10;
+            } else {
+                audioIncorrect.currentTime = 0;
+                audioIncorrect.play().catch(e => console.log(""));
+                p1Score += (activePlayer === 1) ? -10 : 10;
+            }
+
+            p1Score = Math.max(0, Math.min(100, p1Score));
+            updateVouchers();
+
+            setTimeout(() => {
+                feedbackLayer.classList.remove('show');
+                trashElement.style.transform = 'scale(0)';
+            }, 1500);
+
+            setTimeout(() => {
+                if (p1Score > 0 && p1Score < 100) {
+                    activePlayer = activePlayer === 1 ? 2 : 1;
+                    spawnTrash();
+                }
+            }, 1800); 
+        }
+
+        function updateVouchers() {
+            document.getElementById('tug-p1').style.width = `${p1Score}%`;
+            document.getElementById('tug-p2').style.width = `${100 - p1Score}%`;
+            
+            document.getElementById('score-text-p1').innerText = p1Score;
+            document.getElementById('score-text-p2').innerText = 100 - p1Score;
+            
+            if (p1Score >= 100) {
+                setTimeout(() => declareWinner("🔴 红方玩家"), 400);
+            } else if (p1Score <= 0) {
+                setTimeout(() => declareWinner("🔵 蓝方玩家"), 400);
+            }
+        }
+
+        function declareWinner(winnerName) {
+            const victoryScreen = document.getElementById('victory-screen');
+            const victoryText = document.getElementById('victory-text');
+            
+            victoryText.innerText = `🎉 恭喜 ${winnerName} 获胜！`;
+            victoryScreen.style.display = 'flex';
+            
+            setTimeout(() => { victoryText.style.transform = 'scale(1)'; }, 50);
+        }
+
+        function restartGame() {
+            document.getElementById('victory-screen').style.display = 'none';
+            document.getElementById('victory-text').style.transform = 'scale(0)';
+            
+            p1Score = 50;
+            activePlayer = 1;
+            updateVouchers();
+            
+            const startScreen = document.getElementById('start-screen');
+            startScreen.style.display = 'flex';
+            startScreen.style.opacity = '1';
+            
+            trashElement.style.left = "0px";
+            trashElement.style.top = "0px";
+            trashElement.style.transform = "scale(1)";
+            trashElement.style.pointerEvents = "auto";
+        }
+    </script>
+</body>
+</html>
